@@ -51,12 +51,12 @@ namespace Exam.Data
             string responce = ApiRequest.UNKNOWN;
             if (oldPasswordRequired)
             {
-                string json = JsonConvert.SerializeObject(new StringArray([login, GetMD5(oldPassword), GetMD5(newPassword)]));
+                string json = JsonConvert.SerializeObject(new StringArray([login, CryptoHelper.GetMD5(oldPassword), CryptoHelper.GetMD5(newPassword)]));
                 responce = await _apiRequest.PostAsync(RequestHeader.CH_PASSWORD_SUBM, json);
             }
             else if (CurrentStaff.RoleId == Role.Admin.Id)
             {
-                string json = JsonConvert.SerializeObject(new StringArray([login, GetMD5(newPassword)]));
+                string json = JsonConvert.SerializeObject(new StringArray([login, CryptoHelper.GetMD5(newPassword)]));
                 responce = await _apiRequest.PostAsync(RequestHeader.CH_PASSWORD, json);
             }
 
@@ -82,7 +82,7 @@ namespace Exam.Data
                 return true;
             }
 
-            string cryptedPwd = GetMD5(password);
+            string cryptedPwd = CryptoHelper.GetMD5(password);
 
             UserFileManager.Clear(tokensStorageFile);
 
@@ -134,7 +134,7 @@ namespace Exam.Data
 
         public async Task RegisterPersonAsync(Person person, string password, int roleId = 3)
         {
-            person.HashedPasword = GetMD5(password);
+            person.HashedPasword = CryptoHelper.GetMD5(password);
             Staff staff = new Staff() { Person = person, RoleId = roleId };
             string json = JsonConvert.SerializeObject(staff);
             await _apiRequest.PostAsync(RequestHeader.REG_PERSON, json);
@@ -199,17 +199,6 @@ namespace Exam.Data
             }
 
             return string.Empty;
-        }
-
-        private string GetMD5(string input)
-        {
-            using (System.Security.Cryptography.MD5 md5 = System.Security.Cryptography.MD5.Create())
-            {
-                byte[] inputBytes = Encoding.ASCII.GetBytes(input);
-                byte[] hashBytes = md5.ComputeHash(inputBytes);
-
-                return Convert.ToHexString(hashBytes);
-            }
         }
 
         private string JsonBody(string param)

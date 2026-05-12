@@ -60,7 +60,7 @@ namespace Exam.Data
             using (var context = Config.DbContext)
             {
                 var query = context.Persons.Where(p => p.Login == login);
-                if ((await query.CountAsync()) > 0 && (await query.FirstAsync()).HashedPasword == GetMD5(password))
+                if ((await query.CountAsync()) > 0 && (await query.FirstAsync()).HashedPasword == CryptoHelper.GetMD5(password))
                 {
                     return true;
                 }
@@ -72,7 +72,7 @@ namespace Exam.Data
             using (var context = Config.DbContext)
             {
                 var query = context.Persons.Where(p => p.Login == login);
-                if (query.Count() > 0 && query.First().HashedPasword == GetMD5(password))
+                if (query.Count() > 0 && query.First().HashedPasword == CryptoHelper.GetMD5(password))
                 {
                     return true;
                 }
@@ -84,7 +84,7 @@ namespace Exam.Data
         {
             using (var context = Config.DbContext)
             {
-                Staff staff = await context.Staffs.Where(s => s.Person.Login == login).Include(s => s.Person).Include(s => s.Schedule).Include(s => s.Role).Include(s=>s.Schedule.Events).FirstOrDefaultAsync();
+                Staff staff = await context.Staffs.Where(s => s.Person.Login == login).Include(s => s.Person).Include(s => s.Schedule).Include(s => s.Role).Include(s => s.Schedule.Events).FirstOrDefaultAsync();
                 return staff;
             }
         }
@@ -134,7 +134,7 @@ namespace Exam.Data
         {
             using (var context = Config.DbContext)
             {
-                person.HashedPasword = GetMD5(password);
+                person.HashedPasword = CryptoHelper.GetMD5(password);
 
                 var schedule = new Schedule();
                 var staff = new Staff();
@@ -186,30 +186,19 @@ namespace Exam.Data
                 {
                     if (findedPerson != null && await LoginAsync(login, oldPassword))
                     {
-                        findedPerson.HashedPasword = GetMD5(newPassword);
+                        findedPerson.HashedPasword = CryptoHelper.GetMD5(newPassword);
                         await context.SaveChangesAsync();
                         return true;
-                        
+
                     }
                 }
                 else if (CurrentStaff.RoleId == Role.Admin.Id && findedPerson != null)
                 {
-                    findedPerson.HashedPasword = GetMD5(newPassword);
+                    findedPerson.HashedPasword = CryptoHelper.GetMD5(newPassword);
                     await context.SaveChangesAsync();
                     return true;
                 }
                 return false;
-            }
-        }
-
-        private string GetMD5(string input)
-        {
-            using (System.Security.Cryptography.MD5 md5 = System.Security.Cryptography.MD5.Create())
-            {
-                byte[] inputBytes = Encoding.ASCII.GetBytes(input);
-                byte[] hashBytes = md5.ComputeHash(inputBytes);
-
-                return Convert.ToHexString(hashBytes);
             }
         }
     }
