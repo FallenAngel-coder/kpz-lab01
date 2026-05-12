@@ -4,14 +4,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Text.Json;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using JsonParamContainers;
-using System.Collections;
-using System.Security;
 using System.Windows;
-using System.Reflection.PortableExecutable;
 
 namespace Exam.Data
 {
@@ -26,16 +22,18 @@ namespace Exam.Data
 
         public Staff CurrentStaff { get; set; }
 
-
         public APIDBController()
         {
             _apiRequest.OnRefreshRequest += _apiRequest_OnRefreshRequest;
         }
 
-
         private async void _apiRequest_OnRefreshRequest(object? sender, EventArgs e)
         {
-            MessageBox.Show("Your session was expired. Refreshing in process..", "Session expired", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(
+                "Your session was expired. Refreshing in process..",
+                "Session expired",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
 
             await RefreshAsync();
         }
@@ -46,23 +44,40 @@ namespace Exam.Data
             await _apiRequest.PostAsync(RequestHeader.ADD_EVENT, json);
         }
 
-        public async Task<bool> ChangePasswordAsync(string login, string oldPassword, string newPassword, bool oldPasswordRequired = true)
+        public async Task<bool> ChangePasswordAsync(
+            string login,
+            string oldPassword,
+            string newPassword,
+            bool oldPasswordRequired = true)
         {
             string responce = ApiRequest.UNKNOWN;
+
             if (oldPasswordRequired)
             {
-                string json = JsonConvert.SerializeObject(new StringArray([login, CryptoHelper.GetMD5(oldPassword), CryptoHelper.GetMD5(newPassword)]));
+                string json = JsonConvert.SerializeObject(
+                    new StringArray(new[]
+                    {
+                        login,
+                        CryptoHelper.GetMD5(oldPassword),
+                        CryptoHelper.GetMD5(newPassword)
+                    }));
                 responce = await _apiRequest.PostAsync(RequestHeader.CH_PASSWORD_SUBM, json);
             }
             else if (CurrentStaff.RoleId == Role.Admin.Id)
             {
-                string json = JsonConvert.SerializeObject(new StringArray([login, CryptoHelper.GetMD5(newPassword)]));
+                string json = JsonConvert.SerializeObject(
+                    new StringArray(new[]
+                    {
+                        login,
+                        CryptoHelper.GetMD5(newPassword)
+                    }));
                 responce = await _apiRequest.PostAsync(RequestHeader.CH_PASSWORD, json);
             }
 
             if (responce != ApiRequest.UNKNOWN)
             {
-                return Convert.ToBoolean(JsonConvert.DeserializeObject<Param>(responce).Value);
+                return Convert.ToBoolean(
+                    JsonConvert.DeserializeObject<Param>(responce).Value);
             }
             return false;
         }
@@ -91,11 +106,11 @@ namespace Exam.Data
             {
                 UserFileManager.Write(tokensStorageFile, loginResult);
 
-                if (cryptedPwd == await _apiRequest.GetAsync("string", RequestHeader.PASSWORD, string.Empty))
+                if (cryptedPwd == await _apiRequest.GetAsync(
+                        "string", RequestHeader.PASSWORD, string.Empty))
                 {
                     return true;
                 }
-
             }
 
             return false;
@@ -109,7 +124,8 @@ namespace Exam.Data
 
         public async Task<ICollection<Staff>> GetAllStaffAsync()
         {
-            string json = await _apiRequest.GetAsync("collection", RequestHeader.ALL_STAFF, "");
+            string json = await _apiRequest.GetAsync(
+                "collection", RequestHeader.ALL_STAFF, "");
 
             Staff[]? staffs = null;
 
@@ -127,14 +143,15 @@ namespace Exam.Data
 
         public async Task<Staff?> GetStaffAsync(string login)
         {
-            string json = await _apiRequest.GetAsync("object", RequestHeader.STAFF, JsonBody(login));
+            string json = await _apiRequest.GetAsync(
+                "object", RequestHeader.STAFF, JsonBody(login));
             Staff staff = JsonConvert.DeserializeObject<Staff>(json);
             return staff;
         }
 
         public async Task RegisterPersonAsync(Person person, string password, int roleId = 3)
         {
-            person.HashedPasword = CryptoHelper.GetMD5(password);
+            person.HashedPassword = CryptoHelper.GetMD5(password);
             Staff staff = new Staff() { Person = person, RoleId = roleId };
             string json = JsonConvert.SerializeObject(staff);
             await _apiRequest.PostAsync(RequestHeader.REG_PERSON, json);
@@ -187,7 +204,8 @@ namespace Exam.Data
 
             string encPayload = parts[1];
 
-            string? payloadJson = Encoding.ASCII.GetString(Convert.FromBase64String(encPayload));
+            string? payloadJson = Encoding.ASCII.GetString(
+                Convert.FromBase64String(encPayload));
             if (payloadJson != null)
             {
                 Payload? payload = JsonConvert.DeserializeObject<Payload>(payloadJson);
