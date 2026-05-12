@@ -14,8 +14,9 @@ using System.Windows.Navigation;
 using System.Windows.Shapes;
 using Exam.AuthorizeControls;
 using Exam.Data;
-using Exam.Generators;
+using Exam.Services;
 using StaffManagerModels;
+
 namespace Exam.MenuControls
 {
     /// <summary>
@@ -23,68 +24,85 @@ namespace Exam.MenuControls
     /// </summary>
     public partial class UserAddControl : UserControl
     {
+        private readonly RegistrationService _registrationService;
+
         public UserAddControl()
         {
             InitializeComponent();
+            _registrationService = new RegistrationService();
         }
 
         private async void regControl_OnSignUp(object sender, EventArgs e)
         {
+            // Блокуємо UI на час виконання
             Mouse.OverrideCursor = Cursors.Wait;
             regControl.IsEnabled = false;
 
-            string _login = regControl.Login,
-                   _fullname = regControl.Fullname,
-                   _password = regControl.Password,
-                   _passwordC = regControl.PasswordC,
-                   _phone = regControl.Phone,
-                   _email = regControl.Email;
-
-            var person = new Person() { Login = _login, FullName = _fullname, Phone = _phone, Email = _email };
-
-            Task.Run(async () =>
+            try
             {
-                var passwordValidatorMessages = DataValidators.ValidatePassword(_password, _passwordC);
-                var personValidatorMessages = DataValidators.ValidatePerson(person);
+                // Отримуємо дані з UI
+                string login = regControl.Login;
+                string fullname = regControl.Fullname;
+                string password = regControl.Password;
+                string passwordC = regControl.PasswordC;
+                string phone = regControl.Phone;
+                string email = regControl.Email;
 
-                if (!passwordValidatorMessages.IsAllOK)
+                // Делегуємо реєстрацію сервісу
+                var result = await Task.Run(() =>
+                    _registrationService.RegisterAsync(login, fullname, password, passwordC, phone, email));
+
+                // Обробляємо результат
+                if (result.IsSuccess)
                 {
-                    Dispatcher.Invoke(() =>
-                    {
-                        regControl.password.SetValidationErrors(passwordValidatorMessages.Data[DataValidators.Fields.Password]);
-                        regControl.passwordC.SetValidationErrors(passwordValidatorMessages.Data[DataValidators.Fields.CPassword]);
-                    });
+                    MessageBox.Show(
+                        "Реєстрація успішна!",
+                        "Успіх",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
                 }
-
-                if (!personValidatorMessages.IsAllOK)
+                else if (result.ValidationErrors != null && result.ValidationErrors.Count > 0)
                 {
-                    Dispatcher.Invoke(() =>
-                    {
-                        regControl.fullname.SetValidationErrors(personValidatorMessages.Data[DataValidators.Fields.FullName]);
-                        regControl.login.SetValidationErrors(personValidatorMessages.Data[DataValidators.Fields.Login]);
-                        regControl.phone.SetValidationErrors(personValidatorMessages.Data[DataValidators.Fields.Phone]);
-                        regControl.email.SetValidationErrors(personValidatorMessages.Data[DataValidators.Fields.Email]);
-                    });
-                }
+                    // Показуємо помилки валідації на відповідних полях
+                    if (result.ValidationErrors.TryGetValue(DataValidators.Fields.Login, out var loginErrors))
+                        regControl.login.SetValidationErrors(loginErrors);
 
-                if (passwordValidatorMessages.IsAllOK && personValidatorMessages.IsAllOK)
-                {
-                    //Logger.Instance.INFO($"Registration data valid, proceeding with registration for login: {_login}");
-                    await DBController.Instance.RegisterPersonAsync(person, _password);
-                    MessageBox.Show("Registration successful!", "Success", MessageBoxButton.OK, MessageBoxImage.Information);
+                    if (result.ValidationErrors.TryGetValue(DataValidators.Fields.FullName, out var fullNameErrors))
+                        regControl.fullname.SetValidationErrors(fullNameErrors);
+
+                    if (result.ValidationErrors.TryGetValue(DataValidators.Fields.Password, out var passwordErrors))
+                        regControl.password.SetValidationErrors(passwordErrors);
+
+                    if (result.ValidationErrors.TryGetValue(DataValidators.Fields.CPassword, out var cPasswordErrors))
+                        regControl.passwordC.SetValidationErrors(cPasswordErrors);
+
+                    if (result.ValidationErrors.TryGetValue(DataValidators.Fields.Phone, out var phoneErrors))
+                        regControl.phone.SetValidationErrors(phoneErrors);
+
+                    if (result.ValidationErrors.TryGetValue(DataValidators.Fields.Email, out var emailErrors))
+                        regControl.email.SetValidationErrors(emailErrors);
+
+                    MessageBox.Show(
+                        "Дані не пройшли валідацію (див. підказки для кожного поля)",
+                        "Невірні дані",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
                 }
                 else
                 {
-                    //Logger.Instance.ERROR("Registration failed due to invalid data");
-                    MessageBox.Show("Data didn't pass validation (see tips for each field)", "Invalid Data", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBox.Show(
+                        result.ErrorMessage ?? "Невідома помилка при реєстрації.",
+                        "Помилка",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
                 }
-
-                Dispatcher.Invoke(() =>
-                {
-                    Mouse.OverrideCursor = null;
-                    regControl.IsEnabled = true;
-                });
-            });
+            }
+            finally
+            {
+                // Розблоковуємо UI
+                Mouse.OverrideCursor = null;
+                regControl.IsEnabled = true;
+            }
         }
     }
 }
